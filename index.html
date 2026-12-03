@@ -380,6 +380,7 @@ body.wide #view-registro .page-title{margin-bottom:10px;}
   #print-area th{font-weight:700;text-align:center;font-size:7.5pt;background:#EDEDED;}
   #print-area td.c{text-align:center;} #print-area td.r{text-align:right;} #print-area td.b{font-weight:700;}
   #print-area thead{display:table-header-group;}
+  #print-area .p-headtr td{border:0;padding:0;background:#fff;}
   #print-area tr{break-inside:avoid;}
   #print-area .p-foot{margin-top:6px;font-size:7.5pt;color:#444;display:flex;justify-content:space-between;}
   #print-area .p-meta{margin:6px 0;font-size:8.5pt;}
@@ -3123,8 +3124,8 @@ $('btn-print').addEventListener('click', () => {
       <td class="c">${fmtNum(l.qta, 0)} ${l.um}</td><td class="c">${l.temp === null ? '' : fmtNum(l.temp, 1)}</td>
       <td class="c">${chk(l.igiene)}</td><td class="c">${chk(l.integrita)}</td><td class="c">${esc(l.addetto || '')}</td></tr>`;
   }).join('');
-  stampa(`<div class="p-head"><span class="p-logo">${LOGO_IMG}</span><b class="p-title">SCHEDA CONTROLLO MATERIE PRIME ALL'ARRIVO${anno}</b><span class="mod">Mod. 11-P Revisione 4\ndel 12/09/2025</span></div>
-    <table><thead><tr><th>Nr. Lotto Trentin</th><th>Data arrivo</th><th>Fornitore</th><th>Nr. DDT /<br>Nr. CMR</th><th>Prodotto</th><th>Matricola (per PR, GP, Pec. Romano)</th><th>Mese/anno produzione</th>
+  const testa = `<tr class="p-headtr"><td colspan="15"><div class="p-head"><span class="p-logo">${LOGO_IMG}</span><b class="p-title">SCHEDA CONTROLLO MATERIE PRIME ALL'ARRIVO${anno}</b><span class="mod">Mod. 11-P Revisione 4\ndel 12/09/2025</span></div></td></tr>`;
+  stampa(`<table><thead>${testa}<tr><th>Nr. Lotto Trentin</th><th>Data arrivo</th><th>Fornitore</th><th>Nr. DDT /<br>Nr. CMR</th><th>Prodotto</th><th>Matricola (per PR, GP, Pec. Romano)</th><th>Mese/anno produzione</th>
     <th>Nr. Lotto Fornitore</th><th>Scadenza / TMC</th><th>Q.tà (kg)</th><th>Cartoni (ct) / forme (f) / pezzi (pz)</th><th>Temp. prodotto (°C)</th>
     <th>Stato igienico mezzo di trasporto e assenza infestanti</th><th>Integrità imballo / prodotto / bancali di legno</th><th>Addetto (sigla)</th></tr></thead><tbody>${body}</tbody></table>
     <div class="p-foot"><span>${periodo}</span><span>${rows.length} righe · stampato il ${fmtData(oggiISO())}</span></div>`, 'landscape');
