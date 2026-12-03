@@ -1235,7 +1235,7 @@ function lottoFields(p, opts = {}){
     <div><label>Scadenza / TMC${scadReq(p)}</label><input class="dt-in" id="${p}-scad" placeholder="gg-mm-aaaa" autocomplete="off"><div class="field-err" id="${p}-scad-err" hidden></div></div>
     <div><label>${KG_LABEL}</label>${kgInput(p + '-kg')}</div>
     <div><label>Quantità *</label><div class="qta-um"><input id="${p}-qta" inputmode="numeric" autocomplete="off"><select id="${p}-um"><option value="f">forme (f)</option><option value="ct">cartoni (ct)</option><option value="pz">pezzi (pz)</option></select></div></div>
-    <div class="banc bnc-fpb" hidden><label>Forme per bancale</label><input id="${p}-fpb" inputmode="numeric" autocomplete="off"></div><div class="banc bnc-nb" hidden><label>N. bancali<span class="nb-req" id="${p}-nb-req"> *</span></label><input id="${p}-nb" inputmode="numeric" autocomplete="off"></div>
+    ${p === 'e' ? '' : `<div class="banc bnc-fpb" hidden><label>Forme per bancale</label><input id="${p}-fpb" inputmode="numeric" autocomplete="off"></div><div class="banc bnc-nb" hidden><label>N. bancali<span class="nb-req" id="${p}-nb-req"> *</span></label><input id="${p}-nb" inputmode="numeric" autocomplete="off"></div>`}
     <div class="s4 lf-extra" id="${p}-lf-extra" hidden></div>
     <div><label>Temp. prodotto (°C) *</label><input id="${p}-temp" inputmode="decimal" autocomplete="off"></div>
     <div><label>Stato igienico mezzo e infestanti</label><select class="esito" id="${p}-igiene">${esitoOpts}</select></div>
