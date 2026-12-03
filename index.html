@@ -260,6 +260,7 @@ td.wrap{white-space:normal;min-width:190px;}
 #reg-table th:nth-child(-n+3),#reg-table td:nth-child(-n+3){position:sticky;background:var(--panel);overflow:hidden;text-overflow:ellipsis;}
 #reg-table th:nth-child(-n+3){background:var(--head);z-index:4;}
 #reg-table td:nth-child(-n+3){z-index:1;}
+#reg-table td.bold{font-weight:700;}
 #reg-table th:nth-child(1),#reg-table td:nth-child(1){left:0;width:132px;min-width:132px;max-width:132px;}
 #reg-table th:nth-child(2),#reg-table td:nth-child(2){left:132px;width:116px;min-width:116px;max-width:116px;}
 #reg-table th:nth-child(3),#reg-table td:nth-child(3){left:248px;width:170px;min-width:170px;max-width:170px;box-shadow:3px 0 4px -2px rgba(0,0,0,.28);}
@@ -1780,13 +1781,14 @@ function renderCarico(){
 // --- Registro ---
 const COLS_BASE = [
   ['lotto', 'Nr. Lotto Trentin'], ['data', 'Data arrivo'], ['fornitore', 'Fornitore'], ['ddt', 'Nr. DDT / CMR'], ['prodotto', 'Prodotto'], ['matricola', 'Matricola'], ['produzione', 'Mese/anno produzione'],
-  ['lf', 'Nr. Lotto Fornitore'], ['scad', 'Scadenza / TMC'], ['kg', 'Q.tà (kg)'], ['qta', 'Cartoni / forme / pezzi'], ['temp', 'Temp. prodotto (°C)'],
+  ['lf', 'Nr. Lotto Fornitore'], ['scad', 'Scadenza / TMC'], ['kg', 'Q.tà (kg)'], ['qta', 'Cartoni / forme / pezzi'], ['media', 'Media peso forme (kg)'], ['temp', 'Temp. prodotto (°C)'],
   ['igiene', 'Stato igienico mezzo e infestanti'], ['integrita', 'Integrità imballo / prodotto / bancali'], ['addetto', 'Addetto'], ['note', 'Note']
 ];
 const COLS_REP = [['mag', 'Reparto']];             // solo admin: SPED / STAG
 function cols(){ return isAdmin() ? COLS_BASE.concat(COLS_REP) : COLS_BASE; }
 const repSigla = m => m === 'SPEDIZIONI' ? 'SPED' : m === 'STAGIONATURA' ? 'STAG' : '—';
-const NUMCOLS = ['kg', 'qta', 'temp'];
+const NUMCOLS = ['kg', 'qta', 'media', 'temp'];
+const mediaForme = l => (l.um === 'f' && Number(l.qta) > 0 && l.qta_kg != null) ? Number(l.qta_kg) / Number(l.qta) : null;   // kg ÷ forme (per le frazionate: sui totali della partita)
 // colonna Lotto: i lotti Trentin (codice del fornitore) si collocano in base alla data di ingresso, tra i lotti P
 let RANK_LOTTO = new Map();
 function calcolaRankLotto(rows){
@@ -1800,7 +1802,7 @@ function sortVal(l, c){
   switch (c) {
     case 'data': return l.data_arrivo; case 'fornitore': return l.fornitore; case 'ddt': return l.ddt || '';
     case 'prodotto': return l.prodotto; case 'matricola': return l.matricola || ''; case 'produzione': return l.produzione ? (parseMese(l.produzione) ? parseMese(l.produzione).key : 0) : 0; case 'lf': return l.lotto_fornitore || ''; case 'scad': return l.scadenza || '';
-    case 'kg': return Number(l.qta_kg ?? -1); case 'qta': return Number(l.qta ?? -1); case 'temp': return l.temp === null ? -999 : Number(l.temp);
+    case 'kg': return Number(l.qta_kg ?? -1); case 'qta': return Number(l.qta ?? -1); case 'media': { const m = mediaForme(l); return m === null ? -1 : m; } case 'temp': return l.temp === null ? -999 : Number(l.temp);
     case 'lotto': return RANK_LOTTO.has(l.id) ? RANK_LOTTO.get(l.id) : 0; case 'igiene': return l.igiene; case 'integrita': return l.integrita;
     case 'note': return noteTesto(l); case 'addetto': return l.addetto || ''; case 'mag': return l.magazzino || '';
   }
@@ -1842,8 +1844,8 @@ function rigaRegistro(l){
   const ddt = l.frazionata ? (noFraz() ? `<span class="dim">Mod. 120 · ${n} ingress${n === 1 ? 'o' : 'i'}</span>` : `<a class="cell-link" data-act="open-partita" data-id="${l.id}">Mod. 120 · ${n} ingress${n === 1 ? 'o' : 'i'}</a>`) : esc(l.ddt || '—');
   return `<tr${isAdmin() ? ` class="rep-${regDa(l) === 'SPEDIZIONI' ? 'sped' : regDa(l) === 'STAGIONATURA' ? 'stag' : 'nd'}"` : ''}>
     ${celleLotto(l)}<td>${fmtData(l.data_arrivo)}</td><td>${esc(l.fornitore)}</td><td>${ddt}</td><td class="wrap">${esc(l.prodotto)}</td><td>${esc(l.matricola || '—')}</td><td>${esc(fmtMese(l.produzione))}</td>
-    <td>${fmtLfHtml(l.lotto_fornitore)}</td><td>${fmtScad(l.scadenza)}</td><td class="num">${fmtKg(l.qta_kg)}</td>
-    <td class="num">${fmtNum(l.qta, 0)} ${l.um}</td><td class="num">${l.temp === null ? '—' : fmtNum(l.temp, 1)}</td>
+    <td>${fmtLfHtml(l.lotto_fornitore)}</td><td>${fmtScad(l.scadenza)}</td><td class="num bold">${fmtKg(l.qta_kg)}</td>
+    <td class="num bold">${fmtNum(l.qta, 0)} ${l.um}</td><td class="num bold">${mediaForme(l) === null ? '—' : fmtIT(mediaForme(l), 2, 2)}</td><td class="num">${l.temp === null ? '—' : fmtNum(l.temp, 1)}</td>
     <td>${badgeEsito(l.igiene)}</td><td>${badgeEsito(l.integrita)}</td><td>${esc(l.addetto || '—')}</td><td class="wrap">${noteHtml(l)}</td>${isAdmin() ? `<td><span class="badge rep-badge">${repSigla(regDa(l))}</span></td>` : ''}
     <td class="act">${btnFraz(l)}${bloccato(l) ? LOCK : `<button class="icon-btn" data-act="edit-lotto" data-id="${l.id}" title="Modifica">✎</button><button class="icon-btn del" data-act="del-lotto" data-id="${l.id}" title="Elimina">🗑</button>`}</td></tr>`;
 }
