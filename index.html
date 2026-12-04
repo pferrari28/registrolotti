@@ -137,6 +137,11 @@ body.in-archivio .page-title .arch-tag{display:inline-block;}
 .cont-tile{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;}
 .cont-tile b{display:block;font-size:1.5rem;white-space:nowrap;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums;}
 .cont-tile.main b{color:var(--link);font-size:2.2rem;}
+.ddt-tr{display:flex;align-items:center;gap:7px;font-size:.9rem;font-weight:600;padding:0 0 9px;cursor:pointer;white-space:nowrap;}
+.ddt-tr input{width:17px;height:17px;margin:0;}
+.ddt-2col{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media (max-width:900px){.ddt-2col{grid-template-columns:1fr;}}
+.ddt-2col h3{font-size:.95rem;margin:0 0 8px;}
 .cont-tile span{display:block;font-size:.8rem;color:var(--muted);margin-top:4px;}
 .succ-list{text-align:left;margin:14px 0 0;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
 .succ-row{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;padding:9px 12px;border-top:1px solid var(--line);align-items:baseline;}
@@ -701,6 +706,24 @@ body.mob-paolo #reg-count{font-size:.85rem;margin:10px 2px;}
           <button type="button" class="print-btn" data-per="anno">Quest'anno</button>
         </div>
         <div id="cont-res"></div>
+      </div>
+      <div class="panel narrow">
+        <h2>Quanti DDT sono entrati in un periodo</h2>
+        <p class="hint" style="margin:0 0 12px">Lo stesso DDT dello stesso fornitore conta una volta sola, anche se contiene più lotti. Per le consegne frazionate conta il DDT di ogni ingresso.</p>
+        <div class="cont-q">
+          <span class="fld"><label>Dal</label><input type="text" class="dt-in" id="ddt-da" placeholder="gg-mm-aaaa" autocomplete="off" inputmode="numeric"></span>
+          <span class="fld"><label>al</label><input type="text" class="dt-in" id="ddt-a" placeholder="gg-mm-aaaa" autocomplete="off" inputmode="numeric"></span>
+          <label class="ddt-tr"><input type="checkbox" id="ddt-trentin" checked> Includi fornitore TRENTIN</label>
+        </div>
+        <div class="cont-quick" id="ddt-quick">
+          <button type="button" class="print-btn" data-per="oggi">Oggi</button>
+          <button type="button" class="print-btn" data-per="ieri">Ieri</button>
+          <button type="button" class="print-btn" data-per="sett">Questa settimana</button>
+          <button type="button" class="print-btn" data-per="mese">Questo mese</button>
+          <button type="button" class="print-btn" data-per="mesep">Mese scorso</button>
+          <button type="button" class="print-btn" data-per="anno">Quest'anno</button>
+        </div>
+        <div id="ddt-res"></div>
       </div>
       <div class="panel narrow">
         <div class="panel-head"><h2 style="margin:0">Riepilogo per fornitore</h2><button class="print-btn" id="cont-forn-xls" type="button">📊 Scarica Excel</button></div>
@@ -2260,6 +2283,7 @@ function renderConteggio(){
         <tbody>${Object.keys(grp).sort().reverse().map(k => `<tr><td>${etich(k)}</td><td class="num"><b>${fmtNum(grp[k].n, 0)}</b></td><td class="num">${fmtNum(grp[k].f, 0)}</td><td class="num">${fmtKg(grp[k].kg)}</td></tr>`).join('')}</tbody></table></div>`
         : '<p class="hint">Nessun lotto entrato in questo periodo.</p>'}`;
   }
+  renderDdt();
   renderFornitori();
   const serie = [...new Set(LOTTI.map(l => l.anno))].sort((x, y) => y - x);
   $('cont-serie').innerHTML = serie.length ? serie.map(s => { const r = LOTTI.filter(l => l.anno === s), p = r.filter(l => l.progressivo != null).length;
@@ -2294,6 +2318,59 @@ $('cont-forn-xls').addEventListener('click', () => {
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Fornitori');
   XLSX.writeFile(wb, 'Riepilogo_fornitori_' + CONT.da + '_' + CONT.a + '.xlsx');
 });
+// --- DDT entrati in un periodo (periodo proprio, Trentin includibile/escludibile)
+const DDTC = { da: '', a: '', per: 'mese', trentin: true };
+const chiaveDdt = (forn, ddt) => (forn || '').trim().toUpperCase().replace(/\s+/g, ' ') + '|' + String(ddt || '').trim().toUpperCase().replace(/\s+/g, '');
+function ddtNelPeriodo(){            // una riga per DDT distinto (fornitore + numero), con la data del primo arrivo nel periodo
+  const m = new Map(); let senza = 0;
+  const add = (l, data, ddt, mag) => {
+    if (!data || data < DDTC.da || data > DDTC.a) return;
+    if (!DDTC.trentin && isTrentin(l.fornitore)) return;
+    if (!String(ddt || '').trim()) { senza++; return; }
+    const k = chiaveDdt(l.fornitore, ddt), r = m.get(k);
+    if (!r) m.set(k, { forn: (l.fornitore || '—').trim().toUpperCase(), ddt: String(ddt).trim(), data, lotti: new Set([l.id]), mag: new Set([mag]) });
+    else { r.lotti.add(l.id); r.mag.add(mag); if (data < r.data) r.data = data; }
+  };
+  LOTTI.forEach(l => {
+    if (l.frazionata) (INGR_BY[l.id] || []).forEach(g => add(l, g.data_arrivo, g.ddt, g.magazzino || regDa(l)));
+    else add(l, l.data_arrivo, l.ddt, regDa(l));
+  });
+  return { righe: [...m.values()], senza };
+}
+function renderDdt(){
+  if (DDTC.per && !DDTC.da && !DDTC.a) { const [da, aa] = periodo(DDTC.per); DDTC.da = da; DDTC.a = aa; setV('ddt-da', fmtScad(da)); setV('ddt-a', fmtScad(aa)); }
+  document.querySelectorAll('#ddt-quick [data-per]').forEach(b => b.classList.toggle('on', b.dataset.per === DDTC.per));
+  const res = $('ddt-res');
+  if (!DDTC.da || !DDTC.a) { res.innerHTML = '<p class="hint">Scrivi le due date (gg-mm-aaaa) oppure scegli un periodo qui sopra.</p>'; return; }
+  if (DDTC.da > DDTC.a) { res.innerHTML = '<p class="msg err" style="margin:0">La data «Dal» è dopo la data «al».</p>'; return; }
+  const { righe, senza } = ddtNelPeriodo();
+  const tile = (n, t, c) => `<div class="cont-tile${c ? ' ' + c : ''}"><b>${n}</b><span>${t}</span></div>`;
+  const nForn = new Set(righe.map(r => r.forn)).size, nPiu = righe.filter(r => r.lotti.size > 1).length;
+  const nStag = righe.filter(r => r.mag.has('STAGIONATURA')).length, nSped = righe.filter(r => r.mag.has('SPEDIZIONI')).length;
+  const giorni = giorniDa(DDTC.da) - giorniDa(DDTC.a) + 1, perMese = giorni > 62;
+  const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+  const etich = k => perMese ? MESI[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4) : fmtData(k);
+  const grp = {}; righe.forEach(r => { const k = perMese ? r.data.slice(0, 7) : r.data; grp[k] = (grp[k] || 0) + 1; });
+  const gf = {}; righe.forEach(r => { gf[r.forn] = (gf[r.forn] || 0) + 1; });
+  res.innerHTML = `<div class="cont-tiles">
+      ${tile(fmtNum(righe.length, 0), `DDT entrati dal ${fmtData(DDTC.da)} al ${fmtData(DDTC.a)}${DDTC.trentin ? '' : ' · senza TRENTIN'}`, 'main')}
+      ${tile(fmtNum(nForn, 0), 'fornitori diversi')}${tile(fmtNum(nPiu, 0), 'DDT con più lotti')}
+      ${tile(fmtNum(nStag, 0), 'registrati da Stagionatura')}${tile(fmtNum(nSped, 0), 'registrati da Spedizioni')}
+    </div>
+    ${senza ? `<p class="hint" style="margin:-6px 0 14px">${senza} registrazion${senza === 1 ? 'e' : 'i'} senza numero di DDT non conteggiat${senza === 1 ? 'a' : 'e'}.</p>` : ''}
+    ${righe.length ? `<div class="ddt-2col">
+      <div><h3>Per ${perMese ? 'mese' : 'giorno'}</h3><div class="table-wrap"><table class="medie-t"><thead><tr><th>${perMese ? 'Mese' : 'Giorno'}</th><th class="num">DDT</th></tr></thead>
+        <tbody>${Object.keys(grp).sort().reverse().map(k => `<tr><td>${etich(k)}</td><td class="num"><b>${fmtNum(grp[k], 0)}</b></td></tr>`).join('')}</tbody></table></div></div>
+      <div><h3>Per fornitore</h3><div class="table-wrap"><table class="medie-t"><thead><tr><th>Fornitore</th><th class="num">DDT</th></tr></thead>
+        <tbody>${Object.keys(gf).sort((x, y) => gf[y] - gf[x] || x.localeCompare(y)).map(k => `<tr><td>${esc(k)}</td><td class="num"><b>${fmtNum(gf[k], 0)}</b></td></tr>`).join('')}</tbody></table></div></div>
+    </div>` : '<p class="hint">Nessun DDT entrato in questo periodo.</p>'}`;
+}
+$('ddt-quick').addEventListener('click', e => { const b = e.target.closest('[data-per]'); if (!b) return; const [da, a] = periodo(b.dataset.per); DDTC.per = b.dataset.per; DDTC.da = da; DDTC.a = a; setV('ddt-da', fmtScad(da)); setV('ddt-a', fmtScad(a)); renderDdt(); });
+['ddt-da', 'ddt-a'].forEach(id => ['input', 'change'].forEach(ev => $(id).addEventListener(ev, () => {
+  const da = parseDataIt(val('ddt-da')), a = parseDataIt(val('ddt-a'));
+  DDTC.per = ''; DDTC.da = da || ''; DDTC.a = a || ''; renderDdt();
+})));
+$('ddt-trentin').addEventListener('change', e => { DDTC.trentin = e.target.checked; renderDdt(); });
 $('cont-quick').addEventListener('click', e => { const b = e.target.closest('[data-per]'); if (b) setPeriodo(b.dataset.per); });
 ['cont-da', 'cont-a'].forEach(id => ['input', 'change'].forEach(ev => $(id).addEventListener(ev, () => {
   const da = parseDataIt(val('cont-da')), a = parseDataIt(val('cont-a'));
