@@ -959,6 +959,12 @@ function num(s){
 }
 const UM = { f: 'forme', ct: 'cartoni', pz: 'pezzi' };
 const isTrentin = f => /TRENTIN/i.test(f || '');
+const senzaSpazi = t => String(t == null ? '' : t).toLowerCase().replace(/\s+/g, '');
+function cercaIn(campi, q){      // la ricerca ignora gli spazi: «BS634» trova anche «BS 634» e viceversa
+  const ql = q.toLowerCase(); if (!ql) return true;
+  if (campi.join(' ').toLowerCase().includes(ql)) return true;          // come prima (anche testo che attraversa più campi)
+  const qs = senzaSpazi(ql); return !!qs && campi.some(c => senzaSpazi(c).includes(qs));
+}
 const codice = (anno, prog) => String(anno).padStart(2, '0') + 'P' + prog;
 function annoEff(){ return Math.max(parseInt(CONFIG.anno_lotto, 10) || 27, new Date().getFullYear() % 100); }
 function inizioDi(anno){ const r = SERIE.find(x => Number(x.anno) === Number(anno)); return r && Number(r.inizio) > 1 ? Number(r.inizio) : 1; }
@@ -1844,7 +1850,7 @@ function lottiFiltrati(){
   if (REG.da) rows = rows.filter(l => l.data_arrivo >= REG.da);
   if (REG.a) rows = rows.filter(l => l.data_arrivo <= REG.a);
   const q = REG.q.toLowerCase();
-  if (q) rows = rows.filter(l => [l.lotto_trentin, l.fornitore, l.ddt, l.prodotto, l.matricola, l.produzione, l.produzione ? fmtMese(l.produzione) : '', l.lotto_fornitore, fmtData(l.data_arrivo), fmtScad(l.scadenza), l.addetto, noteTesto(l), l.magazzino, l.qta_kg, l.frazionata ? 'frazionata' : ''].join(' ').toLowerCase().includes(q));
+  if (q) rows = rows.filter(l => cercaIn([l.lotto_trentin, l.fornitore, l.ddt, l.prodotto, l.matricola, l.produzione, l.produzione ? fmtMese(l.produzione) : '', l.lotto_fornitore, fmtData(l.data_arrivo), fmtScad(l.scadenza), l.addetto, noteTesto(l), l.magazzino, l.qta_kg, l.frazionata ? 'frazionata' : ''], q));
   const { col, dir } = REG.sort, m = dir === 'asc' ? 1 : -1;
   if (col === 'lotto') calcolaRankLotto(rows);
   rows.sort((x, y) => m * cmp(sortVal(x, col), sortVal(y, col)) || m * x.created_at.localeCompare(y.created_at));
@@ -1926,7 +1932,7 @@ function ultimoIngresso(l){ const a = INGR_BY[l.id] || []; return a.length ? a.m
 function renderFraz(){
   const q = val('f-search').toLowerCase();
   let ps = partite();
-  if (q) ps = ps.filter(l => [l.lotto_trentin, l.fornitore, l.prodotto, l.matricola, l.produzione].join(' ').toLowerCase().includes(q));
+  if (q) ps = ps.filter(l => cercaIn([l.lotto_trentin, l.fornitore, l.prodotto, l.matricola, l.produzione], q));
   ps.sort((a, b) => ultimoIngresso(b).localeCompare(ultimoIngresso(a)) || b.created_at.localeCompare(a.created_at));
   $('f-list').innerHTML = ps.length ? ps.map(l => `<tr class="clickable${l.id === SEL_PARTITA ? ' sel' : ''}" data-act="sel-partita" data-id="${l.id}">
       <td class="lot${l.progressivo != null ? '' : ' forn'}">${esc(l.lotto_trentin)}</td><td>${esc(l.fornitore)}</td><td class="wrap">${esc(l.prodotto)}${extraProd(l)}</td>
@@ -2417,7 +2423,7 @@ function renderVerifiche(){
   const tot = rows.length, da = rows.filter(x => !x.v).length;
   if (VER.vista === 'da') rows = rows.filter(x => !x.v); else if (VER.vista === 'ok') rows = rows.filter(x => x.v);
   const q = VER.q.toLowerCase();
-  if (q) rows = rows.filter(x => [x.l.lotto_trentin, x.l.fornitore, x.l.prodotto, x.l.matricola, x.m.testo, x.v && x.v.nota].join(' ').toLowerCase().includes(q));
+  if (q) rows = rows.filter(x => cercaIn([x.l.lotto_trentin, x.l.fornitore, x.l.prodotto, x.l.matricola, x.m.testo, x.v && x.v.nota], q));
   $('ver-tbody').innerHTML = rows.length ? rows.map(({ l, m, v }) => `<tr>
       <td class="lot">${esc(l.lotto_trentin)}${l.frazionata ? '<span class="badge">FRAZ.</span>' : ''}</td><td>${fmtData(l.data_arrivo)}</td><td>${esc(l.fornitore)}</td><td class="wrap">${esc(l.prodotto)}${extraProd(l)}</td>
       <td class="wrap"><span class="mot ${m.tipo}">${m.tipo === 'media' ? 'MEDIA PESO' : 'NON REGOLARE'}</span><div style="font-size:.86rem;margin-top:3px">${esc(m.testo)}</div></td>
