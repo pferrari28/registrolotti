@@ -2096,6 +2096,21 @@ $('f-search').addEventListener('input', renderFraz);
 // ---------- rientro da Trentin di un nostro lotto (es. 26P1234 scritto come lotto fornitore) ----------
 const RE_LOTTO_P = /^(\d{2})P(\d+)$/;
 const normMatr = v => String(v || '').toUpperCase().replace(/\s+/g, '');
+// Stagionatura: avviso (non bloccante) se la matricola non risulta né nelle lavorazioni (Reggiano/Padano) né in lotti già registrati
+let MATR_NOTE = null, MATR_NOTE_T = 0;
+async function matricoleNote(){
+  if (MATR_NOTE && Date.now() - MATR_NOTE_T < 300000) return MATR_NOTE;
+  try { const r = await rpc('lotti_matricole_note', {}); MATR_NOTE = new Set((r || []).map(normMatr)); MATR_NOTE_T = Date.now(); }
+  catch (e) { return null; }                       // se non riesce a leggere l'elenco: nessun controllo, nessun blocco
+  return MATR_NOTE;
+}
+async function controlloMatricole(lista){
+  if (postazione() !== 'STAGIONATURA') return [];
+  const note = await matricoleNote(); if (!note) return [];
+  const nuove = [];
+  lista.forEach((r, i) => { const m = normMatr(r.matricola); if (m && !note.has(m)) nuove.push({ nr: i + 1, matr: r.matricola }); });
+  return nuove;
+}
 function controlloRientri(lista){
   if (!isTrentin(val('c-fornitore'))) return [];
   const anniDb = LOTTI.filter(l => l.progressivo != null).map(l => Number(l.anno)).concat(SERIE.map(s => Number(s.anno)));
@@ -2179,6 +2194,12 @@ $('c-form').addEventListener('submit', async ev => {
   const previsto = $('c-lotto').value;
   const rientri = controlloRientri(lista);
   if (rientri.length && !(await chiediConferma('Controlla il lotto di rientro', `${rientri.join('<br><br>')}<br><br>Vuoi registrare comunque, oppure tornare indietro a controllare?`, 'Registra comunque', 'Torna indietro'))) return;
+  const nuoveM = await controlloMatricole(lista);
+  if (nuoveM.length) {
+    const righe = nuoveM.map(n => `${lista.length > 1 ? `Produzione ${n.nr}: la` : 'La'} matricola <b>${esc(n.matr)}</b> non risulta ancora registrata.`).join('<br>');
+    if (!(await chiediConferma('Matricola nuova', righe + '<br><br>Procedi con la registrazione?', 'Conferma', 'Torna indietro'))) return;
+    nuoveM.forEach(n => { if (MATR_NOTE) MATR_NOTE.add(normMatr(n.matr)); });
+  }
   const dec = await decidiFrazionati(lista); if (!dec) return;
   const fuori = prodPrefissi().map((p, i) => { const f = controlloMedia(p); return f ? Object.assign(f, { nr: i + 1 }) : null; }).filter(Boolean);
   if (fuori.length) {
