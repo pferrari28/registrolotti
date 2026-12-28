@@ -1050,11 +1050,11 @@ function controllaBancali(p, forn){
 function aggiornaNote(){ aggiornaBancali(); const h = postazione() !== 'STAGIONATURA'; document.querySelectorAll('#c-notebox, .prod-extra .notebox, #i-notebox, #n-notebox').forEach(b => { b.hidden = h; }); }
 // matricola: obbligatoria solo in Stagionatura, tranne per sbiancato, gran bon, retinato, formaggio duro
 const MAT_ESENTI = /SBIANCATO|GRAN BON|GRANBON|RETINATO|FORMAGGIO DURO/i;
-// matricola Grana Padano: provincia (2 lettere) + spazio + numero, es. CR 101
+// matricola Grana Padano: provincia (2 lettere) + numero attaccati, es. CR101
 const isPadano = prod => /PADANO/i.test(prod || '');
-const isRetinato = prod => /RETINATO/i.test(prod || '');     // stessa scrittura «PC 509», ma senza errore se il formato è diverso
-function normMatricola(v){ const m = String(v || '').toUpperCase().replace(/\s+/g, '').match(/^([A-Z]{2})(\d+)$/); return m ? m[1] + ' ' + m[2] : null; }
-const ERR_MAT_PADANO = 'Per il Grana Padano la matricola va scritta come provincia + numero, es. CR 101.';
+const isRetinato = prod => /RETINATO/i.test(prod || '');     // stessa scrittura «PC509», ma senza errore se il formato è diverso
+function normMatricola(v){ const m = String(v || '').toUpperCase().replace(/\s+/g, '').match(/^([A-Z]{2})(\d+)$/); return m ? m[1] + m[2] : null; }
+const ERR_MAT_PADANO = 'Per il Grana Padano la matricola va scritta come provincia + numero, es. CR101.';
 const prodMat = p => /^c-x\d+$/.test(p) ? prodEff(p) : val(p + '-prodotto');
 function matVal(p){                            // valore da salvare (sistemato se Padano); errore se il formato non va
   const v = val(p + '-matricola'); if (v && isRetinato(prodMat(p))) return normMatricola(v) || v;
@@ -1065,7 +1065,7 @@ function controllaMatricola(p){                // all'uscita dalla cella o al ca
   const inp = $(p + '-matricola'), er = $(p + '-matricola-err'); if (!inp) return;
   let msg = '';
   if (isRetinato(prodMat(p))) inp.value = normMatricola(inp.value) || inp.value;
-  else if (inp.value.trim() && isPadano(prodMat(p))) { const n = normMatricola(inp.value); if (n) inp.value = n; else msg = 'Formato: provincia + numero, es. CR 101'; }
+  else if (inp.value.trim() && isPadano(prodMat(p))) { const n = normMatricola(inp.value); if (n) inp.value = n; else msg = 'Formato: provincia + numero, es. CR101'; }
   inp.classList.toggle('dt-bad', !!msg);
   if (er) { er.textContent = msg; er.hidden = !msg; }
 }
@@ -1588,7 +1588,7 @@ async function caricaPiccole(){
 }
 function ricostruisci(){
   const tutti = [...SYNC.mappaL.values()].sort((a, b) => a.created_at.localeCompare(b.created_at) || String(a.id).localeCompare(String(b.id)))
-    // Grana Padano e Retinato: la matricola si vede sempre come «PC 509», anche se è stata salvata senza spazio
+    // Grana Padano e Retinato: la matricola si vede sempre come «PC509», anche se è stata salvata con lo spazio
     .map(x => { const n = (isPadano(x.prodotto) || isRetinato(x.prodotto)) && normMatricola(x.matricola); return n && n !== x.matricola ? Object.assign({}, x, { matricola: n }) : x; });
   LOTTI = tutti.filter(x => !x.eliminato_il); CESTINO = tutti.filter(x => x.eliminato_il);
   INGRESSI = [...SYNC.mappaI.values()].filter(x => SYNC.mappaL.has(x.lotto_id)).sort((a, b) => a.created_at.localeCompare(b.created_at));
